@@ -1,4 +1,7 @@
-## 读取prepare_tasks文件是否存在，已经存在的话不需要再次执行prepare task
+# 首先进行系统环境检测
+- import_tasks: system-detect.yml
+
+# 读取prepare_tasks文件是否存在，已经存在的话不需要再次执行prepare task
 - name: 读取prepare_tasks
   stat: path="/opt/kubeasz_prepare_tasks"
   register: p
@@ -10,20 +13,23 @@
   
 - block:
     - import_tasks: debian.yml
-      when: 'ansible_distribution_file_variety in ["Debian"]'
+      when: 'not is_container_env and ansible_distribution_file_variety in ["Debian"]'
     
     - import_tasks: redhat.yml
-      # when: 'ansible_distribution_file_variety in ["RedHat"]'
-      when: ansible_distribution_file_variety in ["RedHat"] or ansible_distribution in ["CentOS"]
+      when: 'not is_container_env and (ansible_distribution_file_variety in ["RedHat"] or ansible_distribution in ["CentOS"])'
     
     - import_tasks: suse.yml
-      when: 'ansible_distribution_file_variety in ["SUSE"]'
+      when: 'not is_container_env and ansible_distribution_file_variety in ["SUSE"]'
     
     - import_tasks: redhat.yml
-      when: 'ansible_distribution in ["Anolis OS", "openEuler"]'
+      when: 'not is_container_env and ansible_distribution in ["Anolis OS", "openEuler"]'
     
     # 公共系统参数设置
     - import_tasks: common.yml
+    
+    # 容器部署相关准备工作
+    - import_tasks: container_prepare.yml
+      when: CONTAINER_DEPLOY|default(false)
     
     - name: prepare some dirs
       file: name={{ item }} state=directory

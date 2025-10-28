@@ -1,0 +1,58 @@
+# 检测操作系统类型，增加容器环境识别
+- name: 检测是否为容器环境
+  shell: >
+    if grep -q "container=\|docker" /proc/1/cgroup; then
+      echo "container"
+    elif [ -f /run/.containerenv ]; then
+      echo "container"
+    else
+      echo "host"
+    fi
+  register: system_env
+  changed_when: false
+
+- name: 设置系统环境标识
+  set_fact:
+    is_container_env: "{{ system_env.stdout == 'container' }}"
+
+- name: 根据系统类型设置特定变量
+  include_vars: "{{ item }}"
+  with_first_found:
+    - "container.yml"
+    - "{{ ansible_distribution | lower }}.yml"
+    - "{{ ansible_os_family | lower }}.yml"
+  when: is_container_env or ansible_distribution is defined
+
+# 容器环境特殊处理
+- block:
+    - name: 容器环境 | 跳过swap设置
+      set_fact:
+        skip_swap: true
+
+    - name: 容器环境 | 跳过部分系统配置
+      set_fact:
+        skip_sys_config: true
+
+    - name: 容器环境 | 创建必要目录
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      with_items:
+        - /sys/fs/cgroup
+        - /run/systemd/system
+        - "{{ bin_dir }}"
+        - "{{ ca_dir }}"
+
+    - name: 容器环境 | 设置特定参数
+      sysctl:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+        state: present
+        ignoreerrors: yes
+      with_items:
+        - { name: 'net.bridge.bridge-nf-call-iptables', value: 1 }
+        - { name: 'net.bridge.bridge-nf-call-ip6tables', value: 1 }
+        - { name: 'net.ipv4.ip_forward', value: 1 }
+      ignore_errors: true
+  when: is_container_env

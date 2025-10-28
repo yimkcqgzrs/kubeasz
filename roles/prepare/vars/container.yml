@@ -1,0 +1,16 @@
+---
+# 容器环境特定的变量
+
+# 基础软件包，容器环境通常已经安装
+base_packages: []
+
+# 容器内使用的container runtime
+CONTAINER_RUNTIME: "containerd"
+
+# 容器特定配置
+SYSTEMD_ENABLED: true
+SKIP_DOCKER_SERVICE: true
+SKIP_PROXY_SERVICE: true
+
+# 默认使用 host 网络
+HOST_NETWORK: true
