@@ -49,10 +49,12 @@
 - name: 开机启用 containerd 服务
   shell: systemctl enable containerd
   ignore_errors: true
+  when: not (is_running_in_container | default(false))
 
 - name: 开启 containerd 服务
   shell: systemctl daemon-reload && systemctl restart containerd
   tags: upgrade
+  when: not (is_running_in_container | default(false))
 
 - name: 轮询等待containerd服务运行
   shell: "systemctl is-active containerd.service"
@@ -61,3 +63,4 @@
   retries: 8
   delay: 2
   tags: upgrade
+  when: not (is_running_in_container | default(false))

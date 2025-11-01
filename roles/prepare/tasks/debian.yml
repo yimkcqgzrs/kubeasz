@@ -48,4 +48,11 @@
   template: src=95-k8s-journald.conf.j2 dest=/etc/systemd/journald.conf.d/95-k8s-journald.conf
 
 - name: 重启 journald 服务
-  service: name=systemd-journald state=restarted
+  shell: |
+    if [ -d /run/systemd/system ]; then
+      systemctl daemon-reload || true
+      systemctl restart systemd-journald || true
+    else
+      echo "systemd not available, skip journald restart"
+    fi
+  when: not (is_running_in_container | default(false))

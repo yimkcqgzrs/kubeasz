@@ -1,0 +1,10 @@
+# SSH端口配置
+- name: 获取SSH端口
+  shell: bash /etc/kubeasz/roles/deploy/tools/ssh_port.sh {{ inventory_hostname }}
+  register: ssh_port_result
+  changed_when: false
+  delegate_to: localhost
+
+- name: 设置SSH端口变量
+  set_fact:
+    ansible_ssh_port: "{{ ssh_port_result.stdout }}"

@@ -73,3 +73,9 @@ k8s_nodename=''
 
 # Default python interpreter
 ansible_python_interpreter=/usr/bin/python3
+
+# SSH Port (default: 22)
+ansible_ssh_port=22
+
+# Deploy Mode: 'standard' or 'container'
+DEPLOY_MODE="standard"

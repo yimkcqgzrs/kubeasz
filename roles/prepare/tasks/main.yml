@@ -9,12 +9,22 @@
   when: p.stat.isreg is defined
   
 - block:
+    # 先检测是否运行在容器中（如果用户未在 inventory 中显式设置 DEPLOY_MODE，则自动切换）
+    - import_tasks: detect_container.yml
+
+    # 配置SSH端口
+    - import_tasks: ssh_port.yml
+      
+    # 检查部署模式，容器模式时导入 container.yml
+    - import_tasks: container.yml
+      when: DEPLOY_MODE == "container"
+      
     - import_tasks: debian.yml
-      when: 'ansible_distribution_file_variety in ["Debian"]'
+      when: 'ansible_distribution_file_variety in ["Debian"] and DEPLOY_MODE != "container"'
     
     - import_tasks: redhat.yml
       # when: 'ansible_distribution_file_variety in ["RedHat"]'
-      when: ansible_distribution_file_variety in ["RedHat"] or ansible_distribution in ["CentOS"]
+      when: (ansible_distribution_file_variety in ["RedHat"] or ansible_distribution in ["CentOS"]) and DEPLOY_MODE != "container"
     
     - import_tasks: suse.yml
       when: 'ansible_distribution_file_variety in ["SUSE"]'

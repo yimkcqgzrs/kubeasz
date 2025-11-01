@@ -89,9 +89,11 @@
 - name: 开机启用 harbor 服务
   shell: systemctl enable harbor
   ignore_errors: true
+  when: not (is_running_in_container | default(false))
 
 - name: 开启 harbor 服务
   shell: systemctl daemon-reload && systemctl restart harbor
+  when: not (is_running_in_container | default(false))
 
 - name: 轮询等待 harbor 服务启动
   shell: systemctl is-active harbor.service
@@ -99,6 +101,7 @@
   until: '"active" in harbor_status.stdout'
   retries: 10
   delay: 3
+  when: not (is_running_in_container | default(false))
 
 - name: 检测 harbor 端口是否正常
   wait_for:

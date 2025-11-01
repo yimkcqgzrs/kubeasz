@@ -1,0 +1,19 @@
+# 容器部署模式测试配置
+[etcd]
+192.168.1.1
+
+[kube_master]
+192.168.1.1
+
+[kube_node]
+192.168.1.1
+
+# 参数配置
+[all:vars]
+# 启用容器部署模式
+DEPLOY_MODE="container"
+
+# 基础参数设置
+CLUSTER_NETWORK="calico"
+PROXY_MODE="ipvs"
+CLUSTER_KUBERNETES_VERSION="v1.25.0"

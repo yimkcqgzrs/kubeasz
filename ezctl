@@ -229,7 +229,10 @@ function setup() {
           ;;
     esac
 
-    COMMAND="ansible-playbook -i clusters/$1/hosts -e @clusters/$1/config.yml $EXTRA_ARGS playbooks/$PLAY_BOOK"
+    # Get SSH port from hosts file, default to 22 if not specified
+    SSH_PORT=$(grep "ansible_ssh_port" "clusters/$1/hosts" | awk -F'=' '{print $2}' | tail -n1 || echo "22")
+    
+    COMMAND="ansible-playbook -i clusters/$1/hosts -e @clusters/$1/config.yml -e ansible_ssh_port=$SSH_PORT $EXTRA_ARGS playbooks/$PLAY_BOOK"
     echo "$COMMAND"
 
     k8s_ver=$(bin/kube-apiserver --version|cut -d' ' -f2)

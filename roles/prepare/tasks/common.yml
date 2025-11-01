@@ -29,6 +29,7 @@
 
 - name: 启用systemd自动加载模块服务
   service: name=systemd-modules-load enabled=yes
+  when: not (is_running_in_container | default(false))
 
 - name: 增加内核模块开机加载配置
   template: src=10-k8s-modules.conf.j2 dest=/etc/modules-load.d/10-k8s-modules.conf

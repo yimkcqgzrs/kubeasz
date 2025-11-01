@@ -70,6 +70,8 @@ function usage() {
   option:
     -C         stop&clean all local containers
     -D         download default binaries/images into "$BASE"
+    -N         download minimal binaries and SKIP docker/image related steps (no docker required)
+    -I         skip downloading container images & local registry (useful when docker is unavailable)
     -P <OS>    download system packages of the OS (ubuntu_22,debian_11,...)
     -R         download Registry(harbor) offline installer
     -S         start kubeasz in a container
@@ -307,17 +309,32 @@ function get_k8s_bin() {
   [[ -f "$BASE/bin/kubelet" ]] && { logger warn "kubernetes binaries existed"; return 0; }
 
   logger info "downloading kubernetes: $K8S_BIN_VER binaries"
-  rm -rf "$BASE/k8s_bin_tmp"
-  docker ps -a |grep -q temp_k8s_bin && { logger debug "remove existing container"; docker rm -f temp_k8s_bin; }
-  docker pull easzlab/kubeasz-k8s-bin:"$K8S_BIN_VER" && \
-  logger debug "run a temporary container" && \
-  docker run -d --name temp_k8s_bin easzlab/kubeasz-k8s-bin:${K8S_BIN_VER} && \
-  logger debug "cp k8s binaries" && \
-  docker cp temp_k8s_bin:/k8s "$BASE/k8s_bin_tmp" && \
-  /bin/mv -f "$BASE"/k8s_bin_tmp/* "$BASE/bin" && \
-  logger debug "stop&remove temporary container" && \
-  docker rm -f temp_k8s_bin && \
-  rm -rf "$BASE/k8s_bin_tmp"
+  # Prefer docker-based copy; if docker not available, try direct download from dl.k8s.io
+  if command -v docker >/dev/null 2>&1; then
+    rm -rf "$BASE/k8s_bin_tmp"
+    docker ps -a |grep -q temp_k8s_bin && { logger debug "remove existing container"; docker rm -f temp_k8s_bin; }
+    docker pull easzlab/kubeasz-k8s-bin:"$K8S_BIN_VER" && \
+    logger debug "run a temporary container" && \
+    docker run -d --name temp_k8s_bin easzlab/kubeasz-k8s-bin:${K8S_BIN_VER} && \
+    logger debug "cp k8s binaries" && \
+    docker cp temp_k8s_bin:/k8s "$BASE/k8s_bin_tmp" && \
+    /bin/mv -f "$BASE"/k8s_bin_tmp/* "$BASE/bin" && \
+    logger debug "stop&remove temporary container" && \
+    docker rm -f temp_k8s_bin && \
+    rm -rf "$BASE/k8s_bin_tmp"
+  else
+    # fallback: download official kubernetes server tarball and extract binaries
+    K8S_TARBALL_URL="https://dl.k8s.io/release/${K8S_BIN_VER}/kubernetes-server-linux-amd64.tar.gz"
+    logger info "docker not found, trying fallback download: $K8S_TARBALL_URL"
+    tmpdir=$(mktemp -d)
+    (wget -c -O "$tmpdir/k8s.tar.gz" "$K8S_TARBALL_URL" || curl -L -o "$tmpdir/k8s.tar.gz" "$K8S_TARBALL_URL") || { logger error "failed to download k8s tarball"; rm -rf "$tmpdir"; return 1; }
+    mkdir -p "$tmpdir/k8s_extract"
+    tar -zxf "$tmpdir/k8s.tar.gz" -C "$tmpdir/k8s_extract" || { logger error "failed to extract k8s tarball"; rm -rf "$tmpdir"; return 1; }
+    mkdir -p "$BASE/bin"
+    # copy relevant binaries if exist
+    cp -f "$tmpdir/k8s_extract/kubernetes/server/bin/"* "$BASE/bin/" 2>/dev/null || { logger warn "some k8s binaries may be missing from tarball"; }
+    rm -rf "$tmpdir"
+  fi
 }
 
 function get_ext_bin() {
@@ -635,6 +652,22 @@ function down_and_save_images(){
 
 function download_all() {
   mkdir -p /opt/kube/bin "$BASE/down" "$BASE/bin"
+  # If SKIP_DOCKER is set, skip docker related steps and image operations.
+  if [[ "${SKIP_DOCKER:-false}" == true ]]; then
+    logger info "SKIP_DOCKER=true: skipping docker download/install and image registry setup"
+    # try to get kubeasz code and k8s binaries via fallback (without docker)
+    get_k8s_bin || { logger warn "get_k8s_bin failed"; }
+    get_ext_bin || { logger warn "get_ext_bin failed"; }
+    # note: get_kubeasz currently requires docker; skip if docker not available
+    if command -v docker >/dev/null 2>&1; then
+      get_kubeasz || { logger warn "get_kubeasz via docker failed"; }
+    else
+      logger warn "docker not found: skipping get_kubeasz which requires docker"
+    fi
+    return 0
+  fi
+
+  # default full download path
   download_docker && \
   install_docker && \
   get_kubeasz && \
@@ -735,7 +768,7 @@ function main() {
   [[ "$#" -eq 0 ]] && { usage >&2; exit 1; }
 
   ACTION=""
-  while getopts "CDP:RSX:d:e:k:m:z:" OPTION; do
+  while getopts "CDP:RSX:d:e:k:m:z:NI" OPTION; do
       case "$OPTION" in
         C)
           ACTION="clean_container"
@@ -757,6 +790,14 @@ function main() {
           ;;
         X)
           ACTION="get_extra_images $OPTARG"
+          ;;
+        N)
+          # skip docker and image related steps, will try fallback download of k8s binaries
+          SKIP_DOCKER=true
+          ;;
+        I)
+          # skip images (local registry and image downloads)
+          SKIP_IMAGES=true
           ;;
         d)
           DOCKER_VER="$OPTARG"
@@ -784,6 +825,10 @@ function main() {
 
   # excute cmd "$ACTION"
   logger info "Action begin: $ACTION"
+  # export skip flags for use in functions
+  SKIP_DOCKER=${SKIP_DOCKER:-false}
+  SKIP_IMAGES=${SKIP_IMAGES:-false}
+
   ${ACTION} || { logger error "Action failed: $ACTION"; return 1; }
   logger info "Action successed: $ACTION"
 }

@@ -1,0 +1,53 @@
+---
+# 容器化部署相关任务
+
+- name: 显示部署配置
+  debug:
+    msg: 
+      - "部署模式: {{ DEPLOY_MODE | default('未设置') }}"
+      - "SSH端口: {{ ansible_ssh_port | default('未设置') }}"
+      - "系统发行版: {{ ansible_distribution | default('未设置') }}"
+      - "包管理器: {{ ansible_pkg_mgr | default('未设置') }}"
+
+- name: 验证必需变量
+  assert:
+    that:
+      - DEPLOY_MODE is defined
+      - ansible_ssh_port is defined
+    fail_msg: "必需的变量未定义"
+    success_msg: "所有必需的变量已正确设置"
+
+- name: 检查是否已经运行在容器中
+  shell: >
+    if [ -f "/.dockerenv" ] || grep -q 'docker\|lxc' /proc/1/cgroup; then 
+      echo "true"
+    else 
+      echo "false"
+    fi
+  register: is_container
+  changed_when: false
+
+- name: 设置容器环境变量
+  set_fact:
+    is_running_in_container: "{{ is_container.stdout | trim == 'true' }}"
+
+- name: 配置容器特定设置
+  block:
+    - name: 确保必要的系统工具已安装
+      package:
+        name: 
+          - iproute2
+          - procps
+          - net-tools
+        state: present
+      when: ansible_pkg_mgr in ['apt', 'yum', 'dnf']
+
+    - name: 创建必要的系统目录
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      with_items:
+        - /sys/fs/cgroup
+        - /run/systemd/system
+      when: not (ansible_os_family == "CoreOS")

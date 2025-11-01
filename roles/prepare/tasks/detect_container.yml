@@ -1,0 +1,27 @@
+---
+# 提前检测运行环境是否在容器中，并在未显式设置 DEPLOY_MODE 时自动切换到 container 模式
+
+- name: 检查是否已经运行在容器中 (detect)
+  shell: >
+    if [ -f "/.dockerenv" ] || grep -q 'docker\|lxc' /proc/1/cgroup; then
+      echo "true"
+    else
+      echo "false"
+    fi
+  register: detect_is_container
+  changed_when: false
+
+- name: 当未显式设置 DEPLOY_MODE 且检测到容器时，自动设置 DEPLOY_MODE=container
+  set_fact:
+    DEPLOY_MODE: "container"
+  when: (detect_is_container.stdout | trim == 'true') and (DEPLOY_MODE is not defined or DEPLOY_MODE == '')
+
+- name: 如果运行在容器中且未显式设置 ansible_connection，则将连接类型设为 local（便于在容器内执行 playbook）
+  set_fact:
+    ansible_connection: "local"
+  when: (detect_is_container.stdout | trim == 'true') and (ansible_connection is not defined or ansible_connection == '')
+
+- name: 设置 is_running_in_container 事实为布尔值，供后续任务判断
+  set_fact:
+    is_running_in_container: "{{ (detect_is_container.stdout | trim == 'true') | bool }}"
+  changed_when: false

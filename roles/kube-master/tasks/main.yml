@@ -86,11 +86,13 @@
 - name: enable master 服务
   shell: systemctl enable kube-apiserver kube-controller-manager kube-scheduler
   ignore_errors: true
+  when: not (is_running_in_container | default(false))
 
 - name: 启动 master 服务
   shell: "systemctl daemon-reload && systemctl restart kube-apiserver && \
 	systemctl restart kube-controller-manager && systemctl restart kube-scheduler"
   tags: upgrade_k8s, restart_master, force_change_certs
+  when: not (is_running_in_container | default(false))
 
 # 轮询等待kube-apiserver启动完成
 - name: 轮询等待kube-apiserver启动
@@ -100,6 +102,7 @@
   retries: 10
   delay: 3
   tags: upgrade_k8s, restart_master, force_change_certs
+  when: not (is_running_in_container | default(false))
 
 # 轮询等待kube-controller-manager启动完成
 - name: 轮询等待kube-controller-manager启动
@@ -109,6 +112,7 @@
   retries: 8
   delay: 3
   tags: upgrade_k8s, restart_master, force_change_certs
+  when: not (is_running_in_container | default(false))
 
 # 轮询等待kube-scheduler启动完成
 - name: 轮询等待kube-scheduler启动
@@ -118,6 +122,7 @@
   retries: 8
   delay: 3
   tags: upgrade_k8s, restart_master, force_change_certs
+  when: not (is_running_in_container | default(false))
 
 - block:
     - name: 复制kubectl.kubeconfig

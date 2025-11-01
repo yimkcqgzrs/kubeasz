@@ -25,6 +25,8 @@
 
 根据实际需要配置 k8s 集群，常用举例
 
+- 配置部署模式：DEPLOY_MODE: "container"（在容器环境中部署，会跳过一些不必要的系统配置）
+
 - 配置使用离线安装系统包：INSTALL_SOURCE: "offline" （需要ezdown -P 下载离线系统软件）
 - 配置CA证书以及其签发证书的有效期
 - 配置 apiserver 支持公网域名：MASTER_CERT_HOSTS

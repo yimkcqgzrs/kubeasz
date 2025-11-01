@@ -1,6 +1,9 @@
 ############################
 # prepare
 ############################
+# 可选部署模式 (standard|container)
+DEPLOY_MODE: "standard"
+
 # 可选离线安装系统软件包 (offline|online)
 INSTALL_SOURCE: "online"
 

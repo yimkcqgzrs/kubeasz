@@ -19,11 +19,13 @@
 - name: 开机启用kube-lb服务
   shell: systemctl enable kube-lb
   ignore_errors: true
+  when: not (is_running_in_container | default(false))
 
 - name: 开启kube-lb服务
   shell: systemctl daemon-reload && systemctl restart kube-lb
   ignore_errors: true
   tags: restart_kube-lb
+  when: not (is_running_in_container | default(false))
 
 - name: 以轮询的方式等待kube-lb服务启动
   shell: "systemctl is-active kube-lb.service"
@@ -32,3 +34,4 @@
   retries: 3
   delay: 3
   tags: restart_kube-lb
+  when: not (is_running_in_container | default(false))
